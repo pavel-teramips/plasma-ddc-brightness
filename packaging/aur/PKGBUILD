@@ -1,0 +1,20 @@
+# Maintainer: pavel-teramips <47280405+pavel-teramips@users.noreply.github.com>
+pkgname=plasma6-applets-ddc-brightness
+_id=com.teramips.ddcbrightness
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="KDE Plasma 6 panel widget for external monitor brightness over DDC/CI (ddcutil)"
+arch=('any')
+url="https://github.com/pavel-teramips/plasma-ddc-brightness"
+license=('GPL-2.0-or-later')
+depends=('plasma-workspace' 'ddcutil' 'bash')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('34c7bec50bb06ad11f2785d4237409c2f86906e4fdea32adfe239b636e2a1fc9')
+
+package() {
+  cd "plasma-ddc-brightness-$pkgver"
+  install -dm755 "$pkgdir/usr/share/plasma/plasmoids/$_id"
+  cp -r package/. "$pkgdir/usr/share/plasma/plasmoids/$_id/"
+  chmod 755 "$pkgdir/usr/share/plasma/plasmoids/$_id/contents/code/ddcbright.sh"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
