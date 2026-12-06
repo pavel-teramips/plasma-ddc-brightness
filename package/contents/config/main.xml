@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="showSlider" type="Bool"><default>true</default></entry>
+    <entry name="showPercent" type="Bool"><default>true</default></entry>
+    <entry name="sliderWidth" type="Int"><default>7</default></entry>
+    <entry name="stepSize" type="Int"><default>5</default></entry>
+    <entry name="panelControlsAll" type="Bool"><default>true</default></entry>
+    <entry name="presets" type="String"><default>0,25,50,75,100</default></entry>
+    <entry name="middleClickValue" type="Int"><default>100</default></entry>
+    <entry name="refreshInterval" type="Int"><default>60</default></entry>
+  </group>
+</kcfg>
