@@ -6,7 +6,9 @@ Talks to Plasma's own brightness service when it manages your monitors, and to
 
 [![KDE Store](https://img.shields.io/badge/KDE%20Store-Monitor%20Brightness-1d99f3?logo=kde)](https://store.kde.org/p/2383694/)
 
-![Panel](screenshots/panel.png)
+![In the taskbar](screenshots/taskbar.png)
+
+![Panel close-up](screenshots/panel.png)
 
 ![Popup](screenshots/popup.png)
 
