@@ -1,14 +1,14 @@
 pkgbase = plasma6-applets-ddc-brightness
 	pkgdesc = KDE Plasma 6 panel widget for external monitor brightness over DDC/CI (ddcutil)
-	pkgver = 1.0.0
+	pkgver = 1.1.0
 	pkgrel = 1
 	url = https://github.com/pavel-teramips/plasma-ddc-brightness
 	arch = any
 	license = GPL-2.0-or-later
 	depends = plasma-workspace
-	depends = ddcutil
 	depends = bash
-	source = plasma6-applets-ddc-brightness-1.0.0.tar.gz::https://github.com/pavel-teramips/plasma-ddc-brightness/archive/refs/tags/v1.0.0.tar.gz
-	sha256sums = 34c7bec50bb06ad11f2785d4237409c2f86906e4fdea32adfe239b636e2a1fc9
+	optdepends = ddcutil: for monitors Plasma itself does not manage
+	source = plasma6-applets-ddc-brightness-1.1.0.tar.gz::https://github.com/pavel-teramips/plasma-ddc-brightness/archive/refs/tags/v1.1.0.tar.gz
+	sha256sums = 50d9ca2c0615a1f6003a3fc43d09079f2d92e0ed92602b4d9ed2acd128768a14
 
 pkgname = plasma6-applets-ddc-brightness
