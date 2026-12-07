@@ -1,7 +1,8 @@
 # Monitor Brightness (DDC/CI) — KDE Plasma 6 widget
 
 Control the brightness of **external monitors** right from the Plasma panel.
-Uses DDC/CI through [`ddcutil`](https://www.ddcutil.com/): no daemon, no root.
+Talks to Plasma's own brightness service when it manages your monitors, and to
+[`ddcutil`](https://www.ddcutil.com/) directly when it doesn't: no daemon, no root.
 
 ![Panel](screenshots/panel.png)
 
@@ -14,14 +15,17 @@ Uses DDC/CI through [`ddcutil`](https://www.ddcutil.com/): no daemon, no root.
 - **Middle-click** to jump to 100% and back
 - Popup with a slider and presets for **each** monitor
 - Multi-monitor: the panel slider can drive all monitors at once
-- Picks up changes made with the monitor's own buttons
+- Stays in sync instantly with brightness keys, Plasma's own applet and other tools
+- **Dimming-aware:** when Plasma dims an idle screen, the widget keeps showing and setting your
+  normal brightness, and Plasma restores it correctly when you come back
 - Works in horizontal and vertical panels; shows the full view when placed on the desktop
 - Clear messages when ddcutil is missing, permissions are wrong, or no monitor answers
 
 ## Requirements
 
 - KDE Plasma 6.0 or newer
-- `ddcutil` 1.4 or newer (`sudo apt install ddcutil`, `sudo dnf install ddcutil`, `sudo pacman -S ddcutil`)
+- On Plasma 6.2+ nothing else, if *System Settings → Display* already shows a brightness slider for the monitor.
+  Otherwise `ddcutil` 1.4 or newer (`sudo apt install ddcutil`, `sudo dnf install ddcutil`, `sudo pacman -S ddcutil`)
 - DDC/CI enabled in the monitor's on-screen menu (it is on by default on most monitors)
 - Access to `/dev/i2c-*`. Most distributions grant it to the logged-in user once ddcutil
   is installed. If not: `sudo usermod -aG i2c $USER`, then log out and in.
@@ -54,9 +58,15 @@ and how often to re-read the monitors.
 
 ## How it works
 
-`package/contents/code/ddcbright.sh` wraps three ddcutil calls (`detect`, `getvcp 10`, `setvcp 10`).
-The widget runs it through Plasma's executable data engine. Slider moves are coalesced per monitor,
-so dragging never queues up a backlog of slow DDC writes.
+**Preferred: Plasma's brightness service** (PowerDevil, D-Bus `org.kde.ScreenBrightness`). The widget lists the
+displays PowerDevil manages, sets them with `SetBrightnessWithContext`, and listens to `BrightnessChanged` for live
+updates. PowerDevil applies idle dimming as a separate ratio, so the value the widget sees and sets is always the
+normal brightness. Using the same service as Plasma also avoids two programs fighting over the monitor.
+
+**Fallback: ddcutil.** If PowerDevil isn't running or manages no display,
+`package/contents/code/ddcbright.sh` wraps three ddcutil calls (`detect`, `getvcp 10`, `setvcp 10`), run through
+Plasma's executable data engine. Slider moves are coalesced per monitor, so dragging never queues up a backlog of
+slow DDC writes. In this mode the widget re-reads the monitors periodically (configurable).
 
 ## Building
 

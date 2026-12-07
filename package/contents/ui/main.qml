@@ -9,6 +9,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PC3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
@@ -20,22 +21,33 @@ PlasmoidItem {
         return "bash '" + p.replace(/'/g, "'\\''") + "'"
     }
 
+    // Two backends:
+    //  "kde": Plasma's own power manager (PowerDevil, org.kde.ScreenBrightness). Preferred.
+    //         Its brightness value is the *normal* level: idle dimming is applied on top as a
+    //         separate ratio, so a dimmed screen still reads (and gets set) as its normal level,
+    //         and PowerDevil restores the right value when it undims.
+    //  "ddc": ddcutil directly, for systems where PowerDevil doesn't manage the monitor.
+    readonly property string sbService: "org.kde.ScreenBrightness"
+    readonly property string sbPath: "/org/kde/ScreenBrightness"
+    readonly property string clientContext: "com.teramips.ddcbrightness"
+
     // detecting | ok | none | nocmd | perm
     property string status: "detecting"
+    property string mode: ""        // kde | ddc
     property int level: -1          // percentage shown in the panel (first monitor)
     property int lastLevel: 50      // for middle-click toggle
     property int wheelAccum: 0
-    property var pending: ({})      // bus -> raw value waiting to be sent
-    property var busy: ({})         // bus -> true while a set is running
+    property int scanId: 0
+    property var pending: ({})      // ddc: bus -> raw value waiting to be sent
+    property var busy: ({})         // ddc: bus -> true while a set is running
 
-    ListModel { id: monitors }      // { bus, name, serial, pct, max }
+    ListModel { id: monitors }      // { key, bus, name, serial, pct, max }
 
     readonly property var presetList: String(cfg.presets).split(",")
         .map(s => parseInt(s)).filter(n => !isNaN(n) && n >= 0 && n <= 100)
 
     readonly property string iconName: status !== "ok" || level < 0 ? "video-display"
-        : level < 34 ? "brightness-low"
-        : level < 67 ? "brightness-medium" : "brightness-high"
+        : level < 50 ? "brightness-low" : "brightness-high"
 
     Plasmoid.icon: iconName
     Plasmoid.status: status === "detecting" || status === "ok"
@@ -75,18 +87,63 @@ PlasmoidItem {
 
     function run(args) { exec.connectSource(backend + " " + args) }
 
+    function prettyLabel(label) {
+        // "Dell Inc. Dell U4919DW" -> "Dell U4919DW"
+        const m = String(label).match(/^(\S+)\b.*?\s(\1\b.*)$/)
+        return m ? m[2] : String(label)
+    }
+
     function rescan() {
         status = "detecting"
+        const id = ++scanId
+        DBus.SessionBus.asyncCall({ service: sbService, path: sbPath, iface: "org.freedesktop.DBus.Properties",
+                                    member: "Get", arguments: [sbService, "DisplaysDBusNames"] },
+            (reply) => { if (id === scanId) kdeDisplays(id, reply.value || []) },
+            () => { if (id === scanId) ddcScan() })
+    }
+    function kdeDisplays(id, names) {
+        if (names.length === 0) { ddcScan(); return }
+        let found = []
+        let left = names.length
+        for (const n of names) {
+            DBus.SessionBus.asyncCall({ service: sbService, path: sbPath + "/" + n, iface: "org.freedesktop.DBus.Properties",
+                                        member: "GetAll", arguments: [sbService + ".Display"] },
+                (reply) => {
+                    const p = reply.value || {}
+                    const v = (x) => (x && x.value !== undefined) ? x.value : x
+                    const max = Number(v(p.MaxBrightness)) || 0
+                    if (max > 0) found.push({ key: n, bus: "", serial: "", max: max,
+                        name: v(p.IsInternal) ? i18n("Built-in display") : prettyLabel(v(p.Label) || n),
+                        pct: Math.round(Number(v(p.Brightness)) * 100 / max), internal: !!v(p.IsInternal) })
+                    if (--left === 0) kdeDone(id, names, found)
+                },
+                () => { if (--left === 0) kdeDone(id, names, found) })
+        }
+    }
+    function kdeDone(id, names, found) {
+        if (id !== scanId) return
+        if (found.length === 0) { ddcScan(); return }
+        found.sort((a, b) => (a.internal - b.internal) || (names.indexOf(a.key) - names.indexOf(b.key)))
+        monitors.clear()
+        for (const m of found) monitors.append({ key: m.key, bus: m.bus, name: m.name, serial: m.serial, pct: m.pct, max: m.max })
+        mode = "kde"
+        status = "ok"
+        syncLevel()
+    }
+    function ddcScan() {
+        mode = "ddc"
         run("list")
     }
+
     function refreshAll() {
+        if (mode !== "ddc") return
         for (let i = 0; i < monitors.count; i++) {
             const bus = monitors.get(i).bus
             if (!busy[bus] && pending[bus] === undefined) run("get " + bus)
         }
     }
-    function indexOfBus(bus) {
-        for (let i = 0; i < monitors.count; i++) if (monitors.get(i).bus === bus) return i
+    function indexOfKey(key) {
+        for (let i = 0; i < monitors.count; i++) if (monitors.get(i).key === key) return i
         return -1
     }
     function syncLevel() {
@@ -98,9 +155,18 @@ PlasmoidItem {
         if (!m) return
         pct = Math.max(0, Math.min(100, Math.round(pct)))
         monitors.setProperty(i, "pct", pct)
-        pending[m.bus] = Math.round(pct * m.max / 100)
-        flush(m.bus)
         if (i === 0) syncLevel()
+        const raw = Math.round(pct * m.max / 100)
+        if (mode === "kde") {
+            // flag 1 = don't show the on-screen indicator; PowerDevil coalesces DDC writes itself
+            DBus.SessionBus.asyncCall({ service: sbService, path: sbPath + "/" + m.key, iface: sbService + ".Display",
+                                        member: "SetBrightnessWithContext",
+                                        arguments: [new DBus.int32(raw), new DBus.uint32(1), new DBus.string(clientContext)] },
+                () => {}, () => root.rescan())
+        } else {
+            pending[m.bus] = raw
+            flush(m.bus)
+        }
     }
     function setPanel(pct) {
         if (monitors.count === 0) return
@@ -123,6 +189,32 @@ PlasmoidItem {
         run("set " + bus + " " + v)
     }
 
+    // PowerDevil: live updates from any source (keyboard keys, its own applet, this widget, undim)
+    DBus.SignalWatcher {
+        service: root.sbService
+        path: root.sbPath
+        iface: root.sbService
+        function dbusBrightnessChanged(name, value, sourceClient, sourceContext) {
+            // arguments arrive as DBus value wrappers: unwrap before comparing
+            if (root.mode !== "kde" || String(sourceContext) === root.clientContext) return  // own echo: already shown
+            const i = root.indexOfKey(String(name))
+            if (i < 0) return
+            const pct = Math.round(Number(value) * 100 / monitors.get(i).max)
+            monitors.setProperty(i, "pct", pct)
+            if (i === 0) root.syncLevel()
+        }
+        function dbusBrightnessRangeChanged() { root.rescan() }
+        function dbusDisplayAdded() { root.rescan() }
+        function dbusDisplayRemoved() { root.rescan() }
+    }
+
+    // PowerDevil started after us (e.g. at login): switch over to it
+    DBus.DBusServiceWatcher {
+        busType: DBus.BusType.Session
+        watchedService: root.sbService
+        onRegisteredChanged: if (registered && root.mode !== "kde") root.rescan()
+    }
+
     P5Support.DataSource {
         id: exec
         engine: "executable"
@@ -132,6 +224,7 @@ PlasmoidItem {
             const out = String(data["stdout"] || "").trim()
             const args = source.slice(root.backend.length + 1).split(" ")
             const cmd = args[0], bus = args[1]
+            if (root.mode !== "ddc") return
 
             if (cmd === "list") {
                 if (out.startsWith("ERR")) {
@@ -143,14 +236,14 @@ PlasmoidItem {
                     const [b, id] = line.split("|")
                     if (!b) continue
                     const parts = (id || "").split(":")
-                    monitors.append({ bus: b, name: parts[1] || parts[0] || ("Bus " + b),
+                    monitors.append({ key: "bus" + b, bus: b, name: parts[1] || parts[0] || ("Bus " + b),
                                       serial: parts[2] || "", pct: -1, max: 100 })
                 }
                 root.status = monitors.count > 0 ? "ok" : "none"
                 root.syncLevel()
                 root.refreshAll()
             } else if (cmd === "get") {
-                const i = root.indexOfBus(bus)
+                const i = root.indexOfKey("bus" + bus)
                 if (i < 0) return
                 if (out.startsWith("ERR") || !out) { root.rescan(); return }  // monitor gone / bus changed
                 if (root.busy[bus] || root.pending[bus] !== undefined) return
@@ -178,9 +271,10 @@ PlasmoidItem {
         onTriggered: root.rescan()
     }
 
+    // ddc mode only: pick up changes made with the monitor's own buttons
     Timer {
         interval: Math.max(10, root.cfg.refreshInterval) * 1000
-        running: root.cfg.refreshInterval > 0 && root.status === "ok"
+        running: root.mode === "ddc" && root.cfg.refreshInterval > 0 && root.status === "ok"
         repeat: true
         onTriggered: root.refreshAll()
     }
@@ -297,7 +391,7 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         Kirigami.Icon {
-                            source: pct < 0 ? "video-display" : pct < 34 ? "brightness-low" : pct < 67 ? "brightness-medium" : "brightness-high"
+                            source: pct < 0 ? "video-display" : pct < 50 ? "brightness-low" : "brightness-high"
                             Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                             Layout.preferredHeight: Layout.preferredWidth
                         }

@@ -2,7 +2,7 @@
   "KPlugin": {
     "Id": "com.teramips.ddcbrightness",
     "Name": "Monitor Brightness (DDC/CI)",
-    "Description": "Control external monitor brightness from the panel over DDC/CI (via ddcutil). Slider, scroll, presets, multi-monitor.",
+    "Description": "External monitor brightness in the panel: slider, scroll, presets, multi-monitor. Uses Plasma's own brightness service when available (dimming-aware), ddcutil otherwise.",
     "Icon": "brightness-high",
     "Category": "System Information",
     "Authors": [
@@ -11,7 +11,7 @@
       }
     ],
     "License": "GPL-2.0-or-later",
-    "Version": "1.0.1",
+    "Version": "1.1.0",
     "Website": "https://github.com/pavel-teramips/plasma-ddc-brightness",
     "BugReportUrl": "https://github.com/pavel-teramips/plasma-ddc-brightness/issues",
     "EnabledByDefault": true

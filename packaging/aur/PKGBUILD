@@ -7,7 +7,8 @@ pkgdesc="KDE Plasma 6 panel widget for external monitor brightness over DDC/CI (
 arch=('any')
 url="https://github.com/pavel-teramips/plasma-ddc-brightness"
 license=('GPL-2.0-or-later')
-depends=('plasma-workspace' 'ddcutil' 'bash')
+depends=('plasma-workspace' 'bash')
+optdepends=('ddcutil: for monitors Plasma itself does not manage')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('34c7bec50bb06ad11f2785d4237409c2f86906e4fdea32adfe239b636e2a1fc9')
 

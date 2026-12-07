@@ -43,7 +43,7 @@ KCM.SimpleKCM {
             placeholderText: "0,25,50,75,100"
         }
         QQC2.SpinBox {
-            id: refreshInterval; Kirigami.FormData.label: i18n("Re-read monitors every:")
+            id: refreshInterval; Kirigami.FormData.label: i18n("Re-read monitors every (ddcutil mode):")
             from: 0; to: 3600; stepSize: 10
             textFromValue: (v) => v === 0 ? i18n("never") : i18np("%1 second", "%1 seconds", v)
         }
