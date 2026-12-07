@@ -23,8 +23,8 @@ Talks to Plasma's own brightness service when it manages your monitors, and to
 
 ## Requirements
 
-- KDE Plasma 6.0 or newer
-- On Plasma 6.2+ nothing else, if *System Settings → Display* already shows a brightness slider for the monitor.
+- KDE Plasma 6 (developed and tested on 6.6)
+- Nothing else if *System Settings → Display* already shows a brightness slider for the monitor.
   Otherwise `ddcutil` 1.4 or newer (`sudo apt install ddcutil`, `sudo dnf install ddcutil`, `sudo pacman -S ddcutil`)
 - DDC/CI enabled in the monitor's on-screen menu (it is on by default on most monitors)
 - Access to `/dev/i2c-*`. Most distributions grant it to the logged-in user once ddcutil
