@@ -4,6 +4,8 @@ Control the brightness of **external monitors** right from the Plasma panel.
 Talks to Plasma's own brightness service when it manages your monitors, and to
 [`ddcutil`](https://www.ddcutil.com/) directly when it doesn't: no daemon, no root.
 
+[![KDE Store](https://img.shields.io/badge/KDE%20Store-Monitor%20Brightness-1d99f3?logo=kde)](https://store.kde.org/p/2383694/)
+
 ![Panel](screenshots/panel.png)
 
 ![Popup](screenshots/popup.png)
@@ -35,8 +37,8 @@ Check that it works from a terminal first: `ddcutil getvcp 10`.
 
 ## Install
 
-**From the KDE Store:** right-click the panel → *Add Widgets…* → *Get New Widgets…* →
-*Download New Plasma Widgets* → search for **Monitor Brightness (DDC/CI)**.
+**From the [KDE Store](https://store.kde.org/p/2383694/):** right-click the panel → *Add Widgets…* →
+*Get New Widgets…* → *Download New Plasma Widgets* → search for **Monitor Brightness**.
 
 **From a release file:** download the `.plasmoid` and run
 
