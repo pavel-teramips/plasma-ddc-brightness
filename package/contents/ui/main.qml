@@ -170,6 +170,14 @@ PlasmoidItem {
 
     Component.onCompleted: rescan()
 
+    // Monitor asleep / i2c not ready at login: keep retrying until one answers.
+    Timer {
+        interval: 30000
+        running: root.status !== "ok" && root.status !== "detecting" && root.status !== "nocmd"
+        repeat: true
+        onTriggered: root.rescan()
+    }
+
     Timer {
         interval: Math.max(10, root.cfg.refreshInterval) * 1000
         running: root.cfg.refreshInterval > 0 && root.status === "ok"

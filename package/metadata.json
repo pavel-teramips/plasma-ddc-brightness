@@ -11,7 +11,7 @@
       }
     ],
     "License": "GPL-2.0-or-later",
-    "Version": "1.0.0",
+    "Version": "1.0.1",
     "Website": "https://github.com/pavel-teramips/plasma-ddc-brightness",
     "BugReportUrl": "https://github.com/pavel-teramips/plasma-ddc-brightness/issues",
     "EnabledByDefault": true
