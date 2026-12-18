@@ -40,6 +40,10 @@ PlasmoidItem {
     property int scanId: 0
     property var pending: ({})      // ddc: bus -> raw value waiting to be sent
     property var busy: ({})         // ddc: bus -> true while a set is running
+    // kde mode fast path: display key -> { bus, max } for monitors ddcutil can also reach.
+    // PowerDevil debounces DDC writes (~0.5-1 s); we write the same value straight away and
+    // still tell PowerDevil, so both agree and dimming/undim keep working.
+    property var direct: ({})
 
     ListModel { id: monitors }      // { key, bus, name, serial, pct, max }
 
@@ -129,6 +133,8 @@ PlasmoidItem {
         mode = "kde"
         status = "ok"
         syncLevel()
+        direct = {}
+        if (found.some(m => !m.internal)) run("list")   // map displays to i2c buses for the fast path
     }
     function ddcScan() {
         mode = "ddc"
@@ -163,6 +169,11 @@ PlasmoidItem {
                                         member: "SetBrightnessWithContext",
                                         arguments: [new DBus.int32(raw), new DBus.uint32(1), new DBus.string(clientContext)] },
                 () => {}, () => root.rescan())
+            const d = direct[m.key]
+            if (d && d.max > 0) {
+                pending[d.bus] = Math.round(pct * d.max / 100)
+                flush(d.bus)
+            }
         } else {
             pending[m.bus] = raw
             flush(m.bus)
@@ -180,6 +191,41 @@ PlasmoidItem {
         if (level < 0) return
         if (level !== cfg.middleClickValue) { lastLevel = level; setPanel(cfg.middleClickValue) }
         else setPanel(lastLevel)
+    }
+    // ddcutil results while PowerDevil is the main backend: build/use the fast path
+    function kdeExec(cmd, bus, out) {
+        if (cmd === "list") {
+            if (out.startsWith("ERR")) return
+            const lines = out.split("\n").filter(l => l.includes("|"))
+            const ext = []
+            for (let i = 0; i < monitors.count; i++) if (monitors.get(i).name !== i18n("Built-in display")) ext.push(i)
+            const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, "")
+            for (const line of lines) {
+                const [b, id] = line.split("|")
+                const model = norm((id || "").split(":")[1] || "")
+                let hit = ext.find(i => model && (norm(monitors.get(i).name).includes(model) || model.includes(norm(monitors.get(i).name))))
+                if (hit === undefined && lines.length === 1 && ext.length === 1) hit = ext[0]
+                if (hit === undefined) continue
+                const key = monitors.get(hit).key
+                if (Object.values(direct).some(d => d.bus === b)) continue
+                direct[key] = { bus: b, max: 0 }
+                run("get " + b)   // learn the monitor's own VCP max before using it
+            }
+        } else if (cmd === "get") {
+            const key = Object.keys(direct).find(k => direct[k].bus === bus)
+            if (!key) return
+            const max = Number(out.split(" ")[1])
+            if (out.startsWith("ERR") || !(max > 0)) delete direct[key]
+            else direct[key].max = max
+        } else if (cmd === "set") {
+            delete busy[bus]
+            if (out.startsWith("ERR")) {   // give up on the fast path for this bus; PowerDevil still applies it
+                for (const k of Object.keys(direct)) if (direct[k].bus === bus) delete direct[k]
+                delete pending[bus]
+                return
+            }
+            flush(bus)
+        }
     }
     function flush(bus) {
         if (busy[bus] || pending[bus] === undefined) return
@@ -224,6 +270,7 @@ PlasmoidItem {
             const out = String(data["stdout"] || "").trim()
             const args = source.slice(root.backend.length + 1).split(" ")
             const cmd = args[0], bus = args[1]
+            if (root.mode === "kde") { root.kdeExec(cmd, bus, out); return }
             if (root.mode !== "ddc") return
 
             if (cmd === "list") {

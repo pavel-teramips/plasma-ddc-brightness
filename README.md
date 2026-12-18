@@ -67,6 +67,10 @@ displays PowerDevil manages, sets them with `SetBrightnessWithContext`, and list
 updates. PowerDevil applies idle dimming as a separate ratio, so the value the widget sees and sets is always the
 normal brightness. Using the same service as Plasma also avoids two programs fighting over the monitor.
 
+PowerDevil waits about half a second to a second before writing to a DDC monitor. To make scrolling feel
+immediate, when ddcutil is installed and can reach the same monitor, the widget also writes the new value directly,
+while still telling PowerDevil, so both stay in agreement.
+
 **Fallback: ddcutil.** If PowerDevil isn't running or manages no display,
 `package/contents/code/ddcbright.sh` wraps three ddcutil calls (`detect`, `getvcp 10`, `setvcp 10`), run through
 Plasma's executable data engine. Slider moves are coalesced per monitor, so dragging never queues up a backlog of
